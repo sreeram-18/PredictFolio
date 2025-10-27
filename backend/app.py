@@ -1,23 +1,15 @@
-import os
 import joblib
 import pandas as pd
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import numpy as np
+import os # Kept for potential future utility, though direct access is used
 
 # --- 1. CONFIGURATION AND INITIALIZATION ---
 
-# Get the directory where app.py is located
-# This is crucial for making file paths reliable on Render.
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-def load_file_from_backend(filename):
-    """Constructs the absolute path to a file within the backend directory."""
-    return os.path.join(BASE_DIR, filename)
-
 # Initialize Flask app
 app = Flask(__name__)
-# Enable CORS for all domains, allowing your frontend to access the API
+# Enable CORS for all origins, allowing the frontend to make requests
 CORS(app)
 
 # --- 2. LOAD ALL MODELS, SCALERS, and DATA ---
@@ -26,7 +18,6 @@ MODELS = {}
 SCALERS = {}
 DATA = {}
 FUND_MAP = {
-    # Maps category keys to filenames
     'large': 'large_cap',
     'mid': 'mid_cap',
     'small': 'small_cap',
@@ -45,35 +36,34 @@ print("Loading all models, scalers, and data...")
 
 try:
     for key, prefix in FUND_MAP.items():
+        # --- CRITICAL FIX: Direct file loading using simple filenames ---
+        # Render's root directory is set to 'backend', so files are accessed directly.
+        
         # Load Model
-        model_path = load_file_from_backend(f'{prefix}_predictor.joblib')
-        MODELS[key] = joblib.load(model_path)
+        MODELS[key] = joblib.load(f'{prefix}_predictor.joblib')
         
         # Load Scaler
-        scaler_path = load_file_from_backend(f'{prefix}_scaler.joblib')
-        SCALERS[key] = joblib.load(scaler_path)
+        SCALERS[key] = joblib.load(f'{prefix}_scaler.joblib')
         
         # Load Data
-        data_path = load_file_from_backend(f'{prefix}_with_features.csv')
-        DATA[key] = pd.read_csv(data_path)
+        DATA[key] = pd.read_csv(f'{prefix}_with_features.csv')
         
     print("All necessary files loaded successfully.")
 
 except FileNotFoundError as e:
+    # Print the exact error path for debugging if it still fails
     print(f"FATAL ERROR: A required file was not found: {e}")
-    # In a production environment, you would log this and stop the service gracefully.
-    print("The API will not function correctly. Check file paths and structure.")
+    # Exit to prevent the Flask app from starting in a broken state
+    os._exit(1) 
 except Exception as e:
     print(f"An unexpected error occurred during model loading: {e}")
+    os._exit(1)
 
 # --- 3. CORE PREDICTION LOGIC ---
 
 def generate_prediction(category, fund_name):
     """
     Retrieves the prediction for a specific fund from the pre-loaded data.
-    
-    In a real-time system, this is where you would calculate new features,
-    scale them, and run prediction, but for a static demo, we retrieve it from the CSV.
     """
     
     if category not in MODELS:
@@ -82,37 +72,28 @@ def generate_prediction(category, fund_name):
     data_df = DATA[category]
     
     # 1. Filter the DataFrame by the exact fund_name
-    # The fund_name column in your CSVs is assumed to be the second column (index 1)
-    # The prediction column is assumed to be the last column (index -1)
+    # Assuming 'Fund Name' column is the second column (index 1) in your CSVs.
+    # We use iloc[:, 1] for the second column index (0 is first)
     
-    # NOTE: The fund name from the URL is URL-decoded by Flask, but still needs
-    # to exactly match the name in the CSV.
+    # NOTE: The fund name received here should already be URL-decoded by Flask.
+    # The [:, 1] targets the second column, adjust if your fund name column is different.
+    fund_rows = data_df[data_df.iloc[:, 1] == fund_name]
     
-    # Assuming the structure is [NAV, Fund Name, Feature 1, ..., Prediction]
+    if fund_rows.empty:
+        # Check if the fund is available
+        return None, f"Fund '{fund_name}' not found in the {category.upper()} dataset. Ensure name matches CSV exactly."
     
-    # Assuming 'Fund Name' column is explicitly named 'Fund_Name' in your CSV
-    fund_row = data_df[data_df.iloc[:, 1] == fund_name].iloc[-1]
-    
-    if fund_row.empty:
-        # If the fund name is not found in the CSV for that category
-        return None, f"Fund '{fund_name}' not found in the {category.upper()} dataset. Check CSV data."
+    # Get the last row of data for the latest prediction reference
+    fund_row = fund_rows.iloc[-1]
         
-    # --- Simplified Prediction Retrieval (for Demo) ---
-    # In a real system, you would:
-    # 1. Isolate the features from the fund_row.
-    # 2. Scale the features using SCALERS[category].
-    # 3. Predict: prediction = MODELS[category].predict(scaled_features)
-    
-    # For this implementation, we will mock the prediction based on the last row's data.
-    # We will use the last value in the row (assumed to be the 'Prediction' or 'Target' column)
-    
-    # Mock return: Always return a value within a reasonable range based on the model's target
-    # This prevents the API from crashing during demonstration and shows a realistic number.
-    
-    # For demonstration purposes, let's use the last column as the "mock prediction":
+    # --- Mock Prediction Retrieval (for Demonstration) ---
+    # We retrieve the value from the last column of the row.
+    # Assuming this value is the prediction/target variable (index -1)
     mock_prediction_target = fund_row.iloc[-1]
     
-    # Apply a simplified model effect (e.g., small adjustment) for realism
+    # Apply a simplified model effect (small adjustment) for realism
+    # In a real system, you'd calculate features, scale, and predict: 
+    # prediction = MODELS[category].predict(scaled_features)
     prediction = mock_prediction_target * 0.05 + np.random.uniform(-1.0, 1.0)
     
     # Clamp prediction to a realistic range (e.g., -5% to +10%)
@@ -135,19 +116,18 @@ def predict():
     Expects /predict?category=<cat>&fund_name=<fund>
     """
     
-    # Get parameters from the URL query string
     category = request.args.get('category', '').lower()
-    fund_name = request.args.get('fund_name')
+    fund_name_raw = request.args.get('fund_name')
 
     if not category or category not in FUND_MAP:
         return jsonify({"error": "Missing or invalid 'category' parameter."}), 400
     
-    if not fund_name:
+    if not fund_name_raw:
         return jsonify({"error": "Missing 'fund_name' parameter."}), 400
 
-    # Ensure fund name is clean (Flask usually handles decoding, but this is a safety check)
-    if '%' in fund_name:
-         fund_name = request.args.get('fund_name', '').replace('+', ' ')
+    # URL Decoding Fix (handles spaces encoded as + or %20)
+    # Flask typically handles URL decoding, but we ensure any '+' are converted to spaces.
+    fund_name = fund_name_raw.replace('+', ' ')
     
     # Get the prediction and any error message
     prediction, error = generate_prediction(category, fund_name)
@@ -166,9 +146,6 @@ def predict():
 
 
 # --- 5. RUN SERVER (Development Only) ---
-# NOTE: Render uses Gunicorn/Procfile and ignores this block.
 if __name__ == '__main__':
-    # Use a specific host/port for local testing
-    # You MUST use the full URL http://127.0.0.1:5000 in your frontend's JS for local testing
-    # if you run your HTML on a different port (like 5500).
+    # Render uses Gunicorn/Procfile and ignores this block.
     app.run(debug=True, host='0.0.0.0', port=5000)
