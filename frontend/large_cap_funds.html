@@ -4,82 +4,77 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PredictFolio - Large Cap Funds</title>
-  <!-- Main shared CSS file for theme, navbar, and backgrounds -->
   <link rel="stylesheet" href="css/funds.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   
   <style>
-    /* --- Custom Styles for Fund Selection Buttons --- */
-    
-    .funds-container {
-        /* Ensures the container respects the page padding */
-        max-width: 1400px;
-        margin: 0 auto;
-        text-align: center;
-    }
-    
-    .category-fund-list {
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
-        max-width: 500px; /* Constrain buttons in the center */
-        margin: 3rem auto;
-    }
-    
-    .fund-select-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 1.2rem 2rem;
-        border-radius: 0.75rem;
-        background: var(--card-bg); /* Use theme card background */
-        color: var(--text-color);
-        text-decoration: none;
-        font-size: 1.2rem;
-        font-weight: 600;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        transition: transform 0.2s ease, box-shadow 0.3s ease, background 0.3s ease;
-        border: 1px solid rgba(0, 195, 255, 0.1);
-    }
-    
-    .fund-select-btn i {
-        margin-right: 15px;
-        font-size: 1.5rem;
-        color: #00c3ff; /* Accent blue for the icon */
-    }
-    
-    .fund-select-btn:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 25px rgba(0, 255, 200, 0.4); /* Green/Cyan glow on hover */
-        background: rgba(0, 255, 200, 0.05); /* Slight tint on hover */
+    /* Specialized CSS for Fund Selection Buttons (Embedded for consistency) */
+    .fund-button-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+      max-width: 1000px;
+      margin: 3rem auto;
+      padding: 0 1rem;
     }
 
-    /* Responsive adjustment for mobile */
-    @media (max-width: 600px) {
-        .funds-page {
-            padding: 7rem 1.5rem 2rem 1.5rem;
-        }
-        .fund-select-btn {
-            padding: 1rem 1.5rem;
-            font-size: 1.1rem;
-        }
+    .fund-button-link {
+      /* IMPORTANT: We remove the href here and rely solely on the onclick event for navigation */
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .fund-button {
+      background: var(--card-bg);
+      border-radius: 1rem;
+      padding: 2.5rem 2rem;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+
+    .fund-button:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 15px 30px rgba(0, 255, 200, 0.4);
+      border-color: var(--accent-blue);
+    }
+    
+    .fund-button h3 {
+      font-size: 1.4rem;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+      color: var(--text-color);
+    }
+
+    .fund-button p {
+      font-size: 0.95rem;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    .category-back-btn {
+        margin-top: 3rem;
     }
   </style>
 </head>
 <body>
-  <!-- Navbar (consistent across all pages) -->
-<nav class="navbar">
-  <a href="index.html" class="nav-logo">
-    <i class="fa-solid fa-chart-line"></i>
-    <span class="logo-predict">Predict</span><span class="logo-folio">Folio</span>
-  </a>
-  <div class="navbar-right">
-    <button class="theme-toggle" onclick="toggleTheme()">
-      <i class="fa-solid fa-moon" id="themeIcon"></i>
-    </button>
-  </div>
-</nav>
-
+  <nav class="navbar">
+    <a href="index.html" class="nav-logo">
+      <i class="fa-solid fa-chart-line"></i>
+      <span class="logo-predict">Predict</span><span class="logo-folio">Folio</span>
+    </a>
+    <div class="navbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()">
+        <i class="fa-solid fa-moon" id="themeIcon"></i>
+      </button>
+    </div>
+  </nav>
 
   <main class="funds-page">
     <div class="background">
@@ -95,22 +90,27 @@
 
     <div class="funds-container">
       <h1 class="page-title">Large Cap Funds</h1>
-      <p class="page-subtitle">Select a specific Large Cap fund for a future return prediction.</p>
+      <p class="page-subtitle">Select a specific fund to see the 6-month AI prediction.</p>
 
-      <div class="funds-grid category-fund-list">
-        <!-- Fund Buttons -->
-        <!-- Links pass 'category=large' and the exact fund name for the API call -->
-        <a href="prediction_result.html?category=large&fund=ICICI Prudential Large Cap Fund" class="fund-select-btn">
-          <i class="fa-solid fa-chart-area"></i>
-          ICICI Prudential Large Cap Fund
-        </a>
-        <a href="prediction_result.html?category=large&fund=SBI Large Cap Fund" class="fund-select-btn">
-          <i class="fa-solid fa-chart-area"></i>
-          SBI Large Cap Fund
-        </a>
+      <div class="fund-button-grid">
+        
+        <div onclick="redirectToPrediction('large', 'ICICI Prudential Large Cap Fund')" class="fund-button-link">
+          <div class="fund-button">
+            <h3>ICICI Prudential Large Cap Fund</h3>
+            <p>Direct Plan - Growth</p>
+          </div>
+        </div>
+
+        <div onclick="redirectToPrediction('large', 'SBI Large Cap Fund')" class="fund-button-link">
+          <div class="fund-button">
+            <h3>SBI Large Cap Fund</h3>
+            <p>Direct Plan - Growth</p>
+          </div>
+        </div>
+
       </div>
-
-      <div class="home-button-wrapper">
+      
+      <div class="home-button-wrapper category-back-btn">
         <a href="funds.html" class="home-btn">
           <i class="fa-solid fa-arrow-left"></i> Back to Categories
         </a>
@@ -119,7 +119,15 @@
   </main>
 
 <script>
-  // Theme Toggling (copied for self-containment)
+  // --- Core Navigation Function with Encoding Fix ---
+  function redirectToPrediction(category, fundName) {
+    // Encodes the fund name (e.g., changes spaces to %20) before navigation
+    const encodedFundName = encodeURIComponent(fundName);
+    const url = `prediction_result.html?category=${category}&fund_name=${encodedFundName}`;
+    window.location.href = url;
+  }
+  
+  // --- Theme Toggling (Copied from funds.html for consistency) ---
   document.addEventListener("DOMContentLoaded", () => {
     const savedTheme = localStorage.getItem("theme") || "light";
     document.body.setAttribute("data-theme", savedTheme);
@@ -147,5 +155,6 @@
     }
   }
 </script>
+
 </body>
 </html>
